@@ -1,12 +1,31 @@
 <!DOCTYPE html>
+<html>
   <head>
-    <p>ClientPage</p>
-    <video id = "videoPlayer" autoplay playsinline src=""></video>
-    <p>Buttons</p>
-    <input type="text" placeholder="type in ip address">
-    <button id = "startBtn">Start</button>
-    <button id = "stopBtn">Stop</button>
-    <script src="../js/client.js"></script>
-    <link rel="stylesheet" href="../style.css">
+    <title>pctopc-client</title>
+    <link rel="icon" href="../assets/goofyIcon.png">
+    <link rel="stylesheet" href="../assets/style.css">
   </head>
+  <body>
+    <p>Client Page</p>
+    <p>Buttons</p>
+    <input id = "textInput" placeholder="type in room id">
+    <br>
+    <button id = "sendBtn">Send</button>
+    <button id = "closeBtn">Close</button>
+    <br>
+    <button id = "pointerBtn">Lock Pointer</button>
+    <button id = "fullScreenBtn">Fullscreen</button>
+    <button id = "pointScreenBtn">Fullscreen + Pointer</button>
+    <br>
+    <label>Volume Slider (0 to mute)</label>
+    <input type="range" id="volumeSlider" min="0" max="100" value="100">
+    <label id = "volumeLabel">100%</label>
+    <br>
+    <br>
+    <label id = "fpsCounterLabel">Fps: 0</label>
+    <p>Errors:</p>
+    <textarea id="errorBox" readonly></textarea>
+    <br>
+    <canvas id = "videoPlayer" autoplay playsinline src=""></canvas>
+  </body>
 </html>

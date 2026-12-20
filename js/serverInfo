@@ -1,0 +1,149 @@
+============================================================================
+JSON PAYLOAD STRUCTURES (CLIENT -> SERVER)
+============================================================================
+
+- Register:
+    { 
+      "route": "global",
+      "type": "register", 
+      "username": "...", 
+      "password": "..." 
+    }
+
+- Login:
+    { 
+      "route": "global",
+      "type": "login", 
+      "username": "...", 
+      "password": "..." 
+    }
+
+- Ping / Keepalive:
+    { 
+      "route": "global",
+      "type": "ping" 
+    }
+
+- Join Chat:
+    { 
+      "route": "chat",
+      "type": "joinChat", 
+      "sessionId": "...", 
+      "roomId": "..." 
+    }
+
+- Leave Chat:
+    { 
+      "route": "chat",
+      "type": "leaveChat", 
+      "sessionId": "...", 
+      "roomId": "..." 
+    }
+
+- Send Chat Message:
+    { 
+      "route": "chat",
+      "type": "messageChat", 
+      "sessionId": "...", 
+      "roomId": "...", 
+      "message": "..." 
+    }
+
+- Join RTC Room:
+    { 
+      "route": "rtc",
+      "type": "joinRTC", 
+      "sessionId": "...", 
+      "roomId": "...", 
+      "wantsHost": true/false 
+    }
+
+- Leave RTC Room:
+    { 
+      "route": "rtc",
+      "type": "leaveRTC", 
+      "sessionId": "...", 
+      "roomId": "..." 
+    }
+
+- Send RTC Signaling (rtcType: "offer" | "answer" | "ice-candidate" | "configuration"):
+    { 
+      "route": "rtc",
+      "type": "messageRTC", 
+      "sessionId": "...", 
+      "roomId": "...", 
+      "rtcType": "...", 
+      "rtcObj": { ... } 
+    }
+
+
+============================================================================
+JSON PAYLOAD STRUCTURES (SERVER -> CLIENT)
+============================================================================
+
+- Auth Response (Login/Register success):
+    { 
+      "type": "Auth", 
+      "object": { 
+        "forType": "login", 
+        "token": "64_char_hex_string" 
+      } 
+    }
+
+- Chat Message Broadcast:
+    { 
+      "type": "ChatMsg", 
+      "object": { 
+        "roomId": "...", 
+        "message": "...", 
+        "username": "...", 
+        "userId": 1, 
+        "timestamp": 123456789 
+      } 
+    }
+
+- Chat History Broadcast (ChatMsgs):
+    { 
+      "type": "ChatMsgs", 
+      "object": [
+        { 
+          "roomId": "...", 
+          "message": "...", 
+          "username": "...", 
+          "userId": 1, 
+          "timestamp": 123456789 
+        }
+      ]
+    }
+
+- Join/Leave Notification:
+    { 
+      "type": "JoinLeaveMsg", 
+      "object": { 
+        "roomId": "...", 
+        "username": "...", 
+        "userId": 1, 
+        "joining": true 
+      } 
+    }
+
+- RTC Object Relay:
+    { 
+      "type": "RTCObject", 
+      "object": { 
+        "roomId": "...", 
+        "rtcType": "...", 
+        "rtcObj": { ... }, 
+        "username": "...", 
+        "userId": 1 
+      } 
+    }
+
+- Error Response:
+    { 
+      "type": "Error", 
+      "object": { 
+        "forType": "...", 
+        "reason": "..." 
+      } 
+    }
