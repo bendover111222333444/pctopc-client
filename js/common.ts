@@ -2,8 +2,14 @@
 
 export class Config {
 
+    // Server stuff
+
     public static StunServer = "stun:stun.l.google.com:19302"
     public static SignalingServer = "signaling.bendover111222333444.great-site.net"; // change this to your own or else it wont work
+    
+    // Decoder
+
+    public static MaxKeyFrameQueue = 1; // max amount of keyframes before skipping
 
 }
 

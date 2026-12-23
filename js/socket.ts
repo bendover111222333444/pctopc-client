@@ -1,12 +1,18 @@
 
 import * as Common from "./common.ts";
 
-abstract class Socket {
+interface User { username : string, userId : number }
+interface Message { message : string, username : string, userId : number, timestamp : number}
+interface RoomData { roomId : string, users : User[], messages : Message[] } 
+
+abstract class Socket extends Common.MessageHandler {
 
     protected webSocket : WebSocket;
     protected sessionId : string | null;
 
     constructor(type: string) {
+        
+        super();
 
         this.webSocket = new WebSocket(
 
@@ -18,13 +24,13 @@ abstract class Socket {
 
         // runs the message receiver and actor
 
+        this.SetupMessages()
+
         this.webSocket.addEventListener("message", (event) => {
 
             this.HandleMessage(event)
 
         });
-
-        this.SetupMessages()
 
     }
 
@@ -109,30 +115,6 @@ abstract class Socket {
 
     }
 
-    public OnOpen(callback: () => void): void {
-
-        this.webSocket.addEventListener("open", callback);
-
-    }
-
-    public OnClose(callback: () => void): void {
-
-        this.webSocket.addEventListener("close", callback);
-
-    }
-
-    public OnMessage(call: (data: any) => void, callOn : string): void {
-
-        this.messageCallbacks.push({type : callOn, callback : call});
-
-    }
-
-    public OnceMessage(call: (data: any) => void, callOn: string): void {
-
-        this.messageCallbacks.push({ type: callOn, callback: call, once: true });
-
-    }
-
     public Close(): void {
 
         this.webSocket.close();
@@ -166,11 +148,6 @@ abstract class Socket {
 
 export class ChatSocket extends Socket {
 
-    public chatInfo = {
-        users : []
-        
-    }
-
     constructor() {
 
         super("chat");
@@ -186,8 +163,8 @@ export class ChatSocket extends Socket {
         //     "type": "JoinLeaveMsg",
         //     "object": {
         //         "roomId": "room-name",
-        //         "username": "username",
-        //         "userId": 1,
+        //         "username": "username", // remove on server pointless
+        //         "userId": 1, // remove on server pointless
         //         "joining": true
         //     }
         // }
@@ -196,11 +173,12 @@ export class ChatSocket extends Socket {
 
             const infoObj = data.object
 
-            if () {
-
-                const token = infoObj.token
+            const roomId = infoObj.roomId;
+            const joining = infoObj.roomId;
+            if (joining === true) {
 
             }
+
 
         }, "JoinLeaveMsg")
 
