@@ -6,16 +6,20 @@ JSON PAYLOAD STRUCTURES (CLIENT -> SERVER)
 {
   "route": "global",
   "type": "register",
-  "username": "...",
-  "password": "..."
+  "object": {
+    "username": "...",
+    "password": "..."
+  }
 }
 
 - Login:
 {
   "route": "global",
   "type": "login",
-  "username": "...",
-  "password": "..."
+  "object": {
+    "username": "...",
+    "password": "..."
+  }
 }
 
 - Ping / Keepalive:
@@ -28,52 +32,64 @@ JSON PAYLOAD STRUCTURES (CLIENT -> SERVER)
 {
   "route": "chat",
   "type": "joinChat",
-  "sessionId": "...",
-  "roomId": "..."
+  "object": {
+    "sessionId": "...",
+    "roomId": "..."
+  }
 }
 
 - Leave Chat:
 {
   "route": "chat",
   "type": "leaveChat",
-  "sessionId": "...",
-  "roomId": "..."
+  "object": {
+    "sessionId": "...",
+    "roomId": "..."
+  }
 }
 
 - Send Chat Message:
 {
   "route": "chat",
   "type": "messageChat",
-  "sessionId": "...",
-  "roomId": "...",
-  "message": "..."
+  "object": {
+    "sessionId": "...",
+    "roomId": "...",
+    "message": "..."
+  }
 }
 
 - Join RTC Room:
 {
   "route": "rtc",
   "type": "joinRTC",
-  "sessionId": "...",
-  "roomId": "...",
-  "wantsHost": true/false
+  "object": {
+    "sessionId": "...",
+    "roomId": "...",
+    "wantsHost": true/false
+  }
 }
 
 - Leave RTC Room:
 {
   "route": "rtc",
   "type": "leaveRTC",
-  "sessionId": "...",
-  "roomId": "..."
+  "object": {
+    "sessionId": "...",
+    "roomId": "..."
+  }
 }
 
 - Send RTC Signaling (rtcType: "offer" | "answer" | "ice-candidate" | "configuration"):
 {
   "route": "rtc",
   "type": "messageRTC",
-  "sessionId": "...",
-  "roomId": "...",
-  "rtcType": "...",
-  "rtcObj": { ... }
+  "object": {
+    "sessionId": "...",
+    "roomId": "...",
+    "rtcType": "...",
+    "rtcObj": { ... }
+  }
 }
 
 
@@ -83,16 +99,17 @@ JSON PAYLOAD STRUCTURES (SERVER -> CLIENT)
 
 - Auth Response (Login/Register success):
 {
-  "type": "Auth",
+  "route": "global",
+  "type": "authResponse",
   "object": {
-    "forType": "login",
     "token": "64_char_hex_string"
   }
 }
 
 - Chat Message Broadcast:
 {
-  "type": "ChatMsg",
+  "route": "chat",
+  "type": "messageChat",
   "object": {
     "roomId": "...",
     "message": "...",
@@ -102,9 +119,10 @@ JSON PAYLOAD STRUCTURES (SERVER -> CLIENT)
   }
 }
 
-- Chat History Broadcast (ChatMsgs):
+- Chat History Broadcast:
 {
-  "type": "ChatMsgs",
+  "route": "chat",
+  "type": "messagesChat",
   "object": [
     {
       "roomId": "...",
@@ -118,7 +136,8 @@ JSON PAYLOAD STRUCTURES (SERVER -> CLIENT)
 
 - Join/Leave Notification:
 {
-  "type": "JoinLeaveMsg",
+  "route": "chat" | "rtc",
+  "type": "join" | "leave",
   "object": {
     "roomId": "...",
     "username": "...",
@@ -129,7 +148,8 @@ JSON PAYLOAD STRUCTURES (SERVER -> CLIENT)
 
 - RTC Object Relay:
 {
-  "type": "RTCObject",
+  "route": "rtc",
+  "type": "messageRTC",
   "object": {
     "roomId": "...",
     "rtcType": "...",
@@ -141,9 +161,10 @@ JSON PAYLOAD STRUCTURES (SERVER -> CLIENT)
 
 - Error Response:
 {
-  "type": "Error",
+  "route": "global",
+  "type": "error",
   "object": {
-    "forType": "...",
+    "type": "...",
     "reason": "..."
   }
 }

@@ -156,27 +156,3 @@ export class Utils {
     }
 
 }
-
-
-export class ErrorBox {
-
-    constructor(public element: HTMLTextAreaElement, public clearMS: number) {
-
-        element.value = "";
-        setInterval(() => { this.element.value = ""; }, clearMS);
-
-    }
-
-    public Clear() {
-
-        this.element.value = "";
-
-    }
-
-    public Write(type: string, reason : string) {
-
-        this.element.value += `${type}: ${reason}\n`;
-
-    }
-
-}

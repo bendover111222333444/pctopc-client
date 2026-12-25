@@ -3,7 +3,8 @@ import * as Common from "./common.ts";
 
 interface User { username : string, userId : number }
 interface Message { message : string, username : string, userId : number, timestamp : number}
-interface RoomData { roomId : string, users : User[], messages : Message[] } 
+interface RTCRoomData { roomId : string, pConn : RTCPeerConnection, users : User[] }
+interface MessageRoomData { roomId : string, users : User[], messages : Message[] } 
 
 abstract class Socket extends Common.MessageHandler {
 
@@ -225,13 +226,44 @@ export class ChatSocket extends Socket {
 
 export class RTCSocket extends Socket {
 
+    public RTCRooms : RTCRoomData[] = []
+
     constructor() {
 
         super("rtc");
+        this.SetupMessagesOther()
 
     }
 
+    private SetupMessagesOther() {
+
+        // example structure
+
+        // {
+        //   "type": "RTCObject",
+        //   "object": {
+        //     "roomId": "...",
+        //     "rtcType": "...",
+        //     "rtcObj": { ... },
+        //     "username": "...",
+        //     "userId": 1
+        //   }
+        // }
+
+        this.OnMessage((data) => {
+
+            const infoObj = data.object
+
+            const roomId = infoObj.roomId;
+
+        }, "RTCObject")
+
+    }
+
+
     public JoinRoom(roomId: string, wantsHost: boolean): void {
+
+        this.RTCRooms.find((RTCRoomData) => RTCRoomData.roomId === roomId)
 
         this.Send({
 
