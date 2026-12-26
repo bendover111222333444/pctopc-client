@@ -3,21 +3,31 @@ import * as Common from "./common.ts";
 
 interface User { username : string, userId : number }
 interface Message { message : string, username : string, userId : number, timestamp : number}
-interface RTCRoomData { roomId : string, pConn : RTCPeerConnection, users : User[] }
-interface MessageRoomData { roomId : string, users : User[], messages : Message[] } 
+interface RTCRoomData { pConn : RTCPeerConnection, users : User[] }
+interface ChatRoomData { users : User[], messages : Message[] } 
+
+interface IncomingMessage extends Message { roomId: string; }
 
 abstract class Socket extends Common.MessageHandler {
 
     protected webSocket : WebSocket;
     protected sessionId : string | null;
 
-    constructor(type: string) {
-        
+    protected socketRoute : string;
+    protected messageRoute : string;
+
+    constructor(socketRoute : string, messageRoute: string) {
+
         super();
+
+        this.enableRouteCheck = true;
+
+        this.socketRoute = socketRoute
+        this.messageRoute = messageRoute
 
         this.webSocket = new WebSocket(
 
-            `${Common.Config.SignalingServer}/${type}`
+            `${Common.Config.SignalingServer}/${this.socketRoute}`
 
         );
 
@@ -35,32 +45,43 @@ abstract class Socket extends Common.MessageHandler {
 
     }
 
-    private SetupMessages() {
+    private SetupMessages() : void {
+
+        // ping loop
+
+        if (Common.Config.IsPing === true) {
+
+            setInterval(() => this.Ping, Common.Config.PingTimeMs)
+
+        }
 
         // setup various messages
 
         // {
-        //     "type": "Error",
-        //     "object": {
-        //         "forType": "login",
-        //         "reason": "bad username or password"
-        //     }
+        //   "route": "global",
+        //   "type": "error",
+        //   "object": {
+        //     "type": "...",
+        //     "reason": "..."
+        //   }
         // }
 
         this.OnMessage((data) => {
 
             const infoObj = data.object
 
-            console.error(`Websockets failed for ${infoObj.forType} for reason ${infoObj.reason}`)
+            console.error(`Websockets failed for ${infoObj.type} for reason ${infoObj.reason}`)
 
-        }, "Error")
+        }, "error", Common.Config.DefaultMessageRoute)
+
+        // respond with username and userid
 
         // {
-        //   "type": "Auth",
-        //   "object": {
-        //     "forType": "register",
-        //     "token": "session id here"
-        //   }
+        //     "route": "global",
+        //     "type": "authResponse",
+        //     "object": {
+        //         "token": "64_char_hex_string"
+        //     }
         // }
 
         this.OnMessage((data) => {
@@ -74,32 +95,11 @@ abstract class Socket extends Common.MessageHandler {
 
             }
 
-        }, "Auth")
-
-        // {
-        //   "type": "Auth",
-        //   "object": {
-        //     "forType": "login",
-        //     "token": "session id here"
-        //   }
-        // }
-
-        this.OnMessage((data) => {
-
-            const infoObj = data.object
-
-            if (infoObj.forType == "login") {
-
-                const token = infoObj.token
-                this.sessionId = token
-
-            }
-
-        }, "Auth")
+        }, "authResponse", Common.Config.DefaultMessageRoute)
 
     }
 
-    public async Send(data: any): Promise<void> {
+    public async Send(data: any | null, type : string, route : string): Promise<void> {
 
         if (this.webSocket.readyState !== WebSocket.OPEN) {
             
@@ -112,7 +112,24 @@ abstract class Socket extends Common.MessageHandler {
 
         }
         
-        this.webSocket.send(JSON.stringify(data));
+        this.webSocket.send(JSON.stringify({
+            route,
+            type,
+            ...(data !== null && { object: data }),
+        }));
+
+    }
+
+    private Ping() : void {
+
+        // example structure
+
+        //{
+        //   "route": "global",
+        //   "type": "ping"
+        //}
+
+        this.Send(null, "ping", Common.Config.DefaultMessageRoute)
 
     }
 
@@ -130,7 +147,7 @@ abstract class Socket extends Common.MessageHandler {
             username,
             password
 
-        });
+        }, "register", Common.Config.DefaultMessageRoute);
 
     }
 
@@ -142,83 +159,144 @@ abstract class Socket extends Common.MessageHandler {
             username,
             password
 
-        });
+        }, "login", Common.Config.DefaultMessageRoute);
 
     }
+
 }
 
 export class ChatSocket extends Socket {
 
+    private chatRooms = new Map<string, ChatRoomData>();
+
     constructor() {
 
-        super("chat");
+        super("chat", "chat");
         this.SetupMessagesOther()
 
     }
 
     private SetupMessagesOther() {
 
+        // this just dont make sense
+        // remove joining make type say "Room at end"
+        // make another join history one
+
         // example structure
 
         // {
-        //     "type": "JoinLeaveMsg",
-        //     "object": {
-        //         "roomId": "room-name",
-        //         "username": "username", // remove on server pointless
-        //         "userId": 1, // remove on server pointless
-        //         "joining": true
-        //     }
+        //   "route": "chat" | "rtc",
+        //   "type": "join" | "leave",
+        //   "object": {
+        //     "roomId": "...",
+        //     "username": "...",
+        //     "userId": 1,
+        //     "joining": true
+        //   }
         // }
 
         this.OnMessage((data) => {
 
             const infoObj = data.object
 
-            const roomId = infoObj.roomId;
-            const joining = infoObj.roomId;
-            if (joining === true) {
+            const room = this.chatRooms.get(infoObj.roomId);
+            if (room) return;
 
-            }
+            this.chatRooms.set(infoObj.roomId, { users : [], messages : []})
+        
+        }, "join", this.messageRoute)
 
+        this.OnMessage((data) => {
 
-        }, "JoinLeaveMsg")
+            const infoObj = data.object
+
+            const room = this.chatRooms.get(infoObj.roomId);
+            if (!room) return;
+
+            this.chatRooms.delete(infoObj.roomId)
+        
+        }, "leave", this.messageRoute)
+
+        // example structure
+
+        // {
+        //     "route": "chat",
+        //     "type": "messageChat",
+        //     "object": {
+        //         "roomId": "...",
+        //         "message": "...",
+        //         "username": "...",
+        //         "userId": 1,
+        //         "timestamp": 123456789
+        //     }
+        // }
+
+        this.OnMessage((data: { object: IncomingMessage }) => {
+
+            const { roomId, ...message } = data.object;
+
+            const room = this.chatRooms.get(roomId);
+            if (!room) return;
+
+            room.messages.push(message);
+        
+        }, "messageChat", this.messageRoute);
 
     }
 
-    public JoinRoom(roomId: string): void {
+    public JoinChat(roomId: string): void {
+
+        // example structure
+
+        // {
+        //     "route": "chat",
+        //     "type": "joinChat",
+        //     "object": {
+        //         "sessionId": "...",
+        //         "roomId": "..."
+        //     }
+        // }
 
         this.Send({
 
-            type: "joinChat",
             sessionId : this.sessionId,
             roomId : roomId,
 
-        });
+        }, "joinChat", this.messageRoute);
 
     }
 
-    public LeaveRoom(roomId: string): void {
+    public LeaveChat(roomId: string): void {
+
+        // example structure
+
+        // {
+        //     "route": "chat",
+        //     "type": "leaveChat",
+        //     "object": {
+        //         "sessionId": "...",
+        //         "roomId": "..."
+        //     }
+        // }
+
 
         this.Send({
 
-            type: "leaveChat",
             sessionId : this.sessionId,
             roomId : roomId,
 
-        });
-
+        }, "leaveChat", this.messageRoute);
     }
 
     public SendMessage(roomId: string, message: string): void {
 
         this.Send({
 
-            type: "messageChat",
             sessionId : this.sessionId,
             roomId : roomId,
             message : message,
 
-        });
+        }, "messageChat", this.messageRoute);
 
     }
 
@@ -230,7 +308,7 @@ export class RTCSocket extends Socket {
 
     constructor() {
 
-        super("rtc");
+        super("rtc", "rtc");
         this.SetupMessagesOther()
 
     }
@@ -256,7 +334,7 @@ export class RTCSocket extends Socket {
 
             const roomId = infoObj.roomId;
 
-        }, "RTCObject")
+        }, "RTCObject", )
 
     }
 

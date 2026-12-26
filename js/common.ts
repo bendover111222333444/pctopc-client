@@ -4,12 +4,19 @@ export class Config {
 
     // Server stuff
 
-    public static StunServer = "stun:stun.l.google.com:19302"
-    public static SignalingServer = "signaling.bendover111222333444.great-site.net"; // change this to your own or else it wont work
+    public static StunServer : string = "stun:stun.l.google.com:19302"
+    public static SignalingServer : string = "signaling.bendover111222333444.great-site.net"; // change this to your own or else it wont work
     
     // Decoder
 
-    public static MaxKeyFrameQueue = 1; // max amount of keyframes before skipping
+    public static MaxKeyFrameQueue : number = 1; // max amount of keyframes before skipping
+
+    // Socket
+
+    public static DefaultMessageRoute = "global" // where all non specific messages go
+
+    public static PingTimeMs : number = 15000 // ms
+    public static IsPing : boolean = true
 
 }
 
@@ -37,7 +44,8 @@ export class Globals {
 
 export class MessageHandler {
 
-    protected messageCallbacks: { type: string; callback: (data: any) => void; once?: boolean; }[] = [];
+    protected messageCallbacks: {callback: (data: any) => void; once?: boolean, type : string, route : string | undefined}[] = [];
+    protected enableRouteCheck = false;
     protected handle : any;
 
     protected async HandleMessage(event : any) {
@@ -53,7 +61,10 @@ export class MessageHandler {
                 
                 const callObj = this.messageCallbacks[i];
 
-                if (data.type === callObj.type) {
+                const routeCheck = !data?.route || !callObj?.route || (data.route === callObj.route);
+                if (this.enableRouteCheck && !routeCheck) break;
+
+                if (data.type === callObj.type ) {
 
                     found = true;
                     callObj.callback(data);
@@ -102,15 +113,15 @@ export class MessageHandler {
 
     }
 
-    public OnMessage(call: (data: any) => void, callOn : string): void {
+    public OnMessage(call: (data: any) => void, callOn : string, route? : string): void {
 
-        this.messageCallbacks.push({type : callOn, callback : call});
+        this.messageCallbacks.push({ callback : call, type : callOn, route : route +});
 
     }
 
-    public OnceMessage(call: (data: any) => void, callOn: string): void {
+    public OnceMessage(call: (data: any) => void, callOn: string, route? : string): void {
 
-        this.messageCallbacks.push({ type: callOn, callback: call, once: true });
+        this.messageCallbacks.push({ callback: call, once: true , type : callOn, route : route });
 
     }
 
