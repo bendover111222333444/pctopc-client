@@ -6,8 +6,6 @@ interface Message { message : string, username : string, userId : number, timest
 interface RTCRoomData { pConn : RTCPeerConnection, users : User[] }
 interface ChatRoomData { users : User[], messages : Message[] } 
 
-interface IncomingMessage extends Message { roomId: string; }
-
 abstract class Socket extends Common.MessageHandler {
 
     protected webSocket : WebSocket;
@@ -181,6 +179,7 @@ export class ChatSocket extends Socket {
         // this just dont make sense
         // remove joining make type say "Room at end"
         // make another join history one
+        // ALSO FOR ALL OF THEM MOVE ROOMID OUT OF OBJECT
 
         // example structure
 
@@ -199,10 +198,10 @@ export class ChatSocket extends Socket {
 
             const infoObj = data.object
 
-            const room = this.chatRooms.get(infoObj.roomId);
+            const room = this.chatRooms.get(data.roomId);
             if (room) return;
 
-            this.chatRooms.set(infoObj.roomId, { users : [], messages : []})
+            this.chatRooms.set(data.roomId, { users : [], messages : []})
         
         }, "join", this.messageRoute)
 
@@ -210,10 +209,10 @@ export class ChatSocket extends Socket {
 
             const infoObj = data.object
 
-            const room = this.chatRooms.get(infoObj.roomId);
+            const room = this.chatRooms.get(data.roomId);
             if (!room) return;
 
-            this.chatRooms.delete(infoObj.roomId)
+            this.chatRooms.delete(data.roomId)
         
         }, "leave", this.messageRoute)
 
@@ -231,16 +230,43 @@ export class ChatSocket extends Socket {
         //     }
         // }
 
-        this.OnMessage((data: { object: IncomingMessage }) => {
+        this.OnMessage((data) => {
 
-            const { roomId, ...message } = data.object;
+            const message : Message = data.object;
 
-            const room = this.chatRooms.get(roomId);
+            const room = this.chatRooms.get(data.roomId);
             if (!room) return;
 
             room.messages.push(message);
         
         }, "messageChat", this.messageRoute);
+
+        // example structure
+
+        // {
+        //     "route": "chat",
+        //     "type": "messagesChat",
+        //     "object": [
+        //         {
+        //             "roomId": "...",
+        //             "message": "...",
+        //             "username": "...",
+        //             "userId": 1,
+        //             "timestamp": 123456789
+        //         }
+        //     ]
+        // }
+
+        this.OnMessage((data) => {
+
+            const messages : Message[] = data.object;
+
+            const room = this.chatRooms.get(data.roomId);
+            if (!room) return;
+
+            room.messages.push(...messages)
+        
+        }, "messageChats", this.messageRoute);
 
     }
 
