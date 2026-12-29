@@ -1,170 +1,232 @@
-============================================================================
-JSON PAYLOAD STRUCTURES (CLIENT -> SERVER)
-============================================================================
+============================================================
+INCOMING MESSAGES (Client -> Server)
+============================================================
 
-- Register:
+--- Route: "global" ---
+
+1. Ping
 {
-  "route": "global",
-  "type": "register",
-  "object": {
-    "username": "...",
-    "password": "..."
-  }
+    "route": "global",
+    "type": "ping"
 }
 
-- Login:
+2. Login
 {
-  "route": "global",
-  "type": "login",
-  "object": {
-    "username": "...",
-    "password": "..."
-  }
-}
-
-- Ping / Keepalive:
-{
-  "route": "global",
-  "type": "ping"
-}
-
-- Join Chat:
-{
-  "route": "chat",
-  "type": "joinChat",
-  "object": {
-    "sessionId": "...",
-    "roomId": "..."
-  }
-}
-
-- Leave Chat:
-{
-  "route": "chat",
-  "type": "leaveChat",
-  "object": {
-    "sessionId": "...",
-    "roomId": "..."
-  }
-}
-
-- Send Chat Message:
-{
-  "route": "chat",
-  "type": "messageChat",
-  "object": {
-    "sessionId": "...",
-    "roomId": "...",
-    "message": "..."
-  }
-}
-
-- Join RTC Room:
-{
-  "route": "rtc",
-  "type": "joinRTC",
-  "object": {
-    "sessionId": "...",
-    "roomId": "...",
-    "wantsHost": true/false
-  }
-}
-
-- Leave RTC Room:
-{
-  "route": "rtc",
-  "type": "leaveRTC",
-  "object": {
-    "sessionId": "...",
-    "roomId": "..."
-  }
-}
-
-- Send RTC Signaling (rtcType: "offer" | "answer" | "ice-candidate" | "configuration"):
-{
-  "route": "rtc",
-  "type": "messageRTC",
-  "object": {
-    "sessionId": "...",
-    "roomId": "...",
-    "rtcType": "...",
-    "rtcObj": { ... }
-  }
-}
-
-
-============================================================================
-JSON PAYLOAD STRUCTURES (SERVER -> CLIENT)
-============================================================================
-
-- Auth Response (Login/Register success):
-{
-  "route": "global",
-  "type": "authResponse",
-  "object": {
-    "token": "64_char_hex_string"
-  }
-}
-
-- Chat Message Broadcast:
-{
-  "route": "chat",
-  "type": "messageChat",
-  "object": {
-    "roomId": "...",
-    "message": "...",
-    "username": "...",
-    "userId": 1,
-    "timestamp": 123456789
-  }
-}
-
-- Chat History Broadcast:
-{
-  "route": "chat",
-  "type": "messagesChat",
-  "object": [
-    {
-      "roomId": "...",
-      "message": "...",
-      "username": "...",
-      "userId": 1,
-      "timestamp": 123456789
+    "route": "global",
+    "type": "login",
+    "object": {
+        "username": "string (3-32 chars)",
+        "password": "string (8-256 chars)"
     }
-  ]
 }
 
-- Join/Leave Notification:
+3. Register
 {
-  "route": "chat" | "rtc",
-  "type": "join" | "leave",
-  "object": {
-    "roomId": "...",
-    "username": "...",
-    "userId": 1,
-    "joining": true
-  }
+    "route": "global",
+    "type": "register",
+    "object": {
+        "username": "string (3-32 chars)",
+        "password": "string (8-256 chars)"
+    }
 }
 
-- RTC Object Relay:
+
+--- Route: "chat" ---
+
+4. Join Chat Room
 {
-  "route": "rtc",
-  "type": "messageRTC",
-  "object": {
-    "roomId": "...",
-    "rtcType": "...",
-    "rtcObj": { ... },
-    "username": "...",
-    "userId": 1
-  }
+    "route": "chat",
+    "type": "joinChat",
+    "roomId": "string (1-100 chars)",
+    "object": {
+        "sessionId": "string"
+    }
 }
 
-- Error Response:
+5. Leave Chat Room
 {
-  "route": "global",
-  "type": "error",
-  "object": {
-    "type": "...",
-    "reason": "..."
-  }
+    "route": "chat",
+    "type": "leaveChat",
+    "roomId": "string",
+    "object": {
+        "sessionId": "string"
+    }
+}
+
+6. Send Chat Message
+{
+    "route": "chat",
+    "type": "messageChat",
+    "roomId": "string (1-100 chars)",
+    "object": {
+        "sessionId": "string",
+        "message": "string (1-500 chars)"
+    }
+}
+
+7. Delete Chat Message
+{
+    "route": "chat",
+    "type": "deleteMessageChat",
+    "roomId": "string (1-100 chars)",
+    "object": {
+        "sessionId": "string",
+        "id": "number"
+    }
+}
+
+
+--- Route: "rtc" ---
+
+8. Join RTC Room
+{
+    "route": "rtc",
+    "type": "joinRTC",
+    "roomId": "string (1-100 chars)",
+    "object": {
+        "sessionId": "string",
+        "wantsHost": "boolean"
+    }
+}
+
+9. Leave RTC Room
+{
+    "route": "rtc",
+    "type": "leaveRTC",
+    "roomId": "string",
+    "object": {
+        "sessionId": "string"
+    }
+}
+
+10. Send RTC Signaling Message
+{
+    "route": "rtc",
+    "type": "messageRTC",
+    "roomId": "string (1-100 chars)",
+    "object": {
+        "sessionId": "string",
+        "rtcType": "offer" | "answer" | "ice-candidate" | "configuration",
+        "rtcObj": {
+            "type": "string",
+            "sdp": "string",
+            "candidate": "string",
+            "iceServers": "array"
+        }
+    }
+}
+
+
+============================================================
+OUTGOING MESSAGES (Server -> Client)
+============================================================
+
+--- Route: "global" ---
+
+1. Auth Response (login/register success)
+{
+    "route": "global",
+    "type": "authResponse",
+    "object": {
+        "token": "string",
+        "userId": "number",
+        "username": "string"
+    }
+}
+
+2. Error
+{
+    "route": "global",
+    "type": "error",
+    "object": {
+        "type": "string",
+        "reason": "string"
+    }
+}
+
+
+--- Route: "chat" ---
+
+3. Single Chat Message
+{
+    "route": "chat",
+    "type": "messageChat",
+    "roomId": "string",
+    "object": {
+        "id": "number",
+        "message": "string",
+        "username": "string",
+        "userId": "number",
+        "timestamp": "number"
+    }
+}
+
+4. Chat History (array of messages)
+{
+    "route": "chat",
+    "type": "messagesChat",
+    "roomId": "string",
+    "object": [
+        {
+            "id": "number",
+            "message": "string",
+            "username": "string",
+            "userId": "number",
+            "timestamp": "number"
+        }
+    ]
+}
+
+5. Delete Chat Message Broadcast
+{
+    "route": "chat",
+    "type": "deleteMessageChat",
+    "roomId": "string",
+    "object": {
+        "id": "number",
+        "userId": "number"
+    }
+}
+
+
+--- Route: "chat" | "rtc" ---
+
+6. User Joined / Left
+{
+    "route": "chat" | "rtc",
+    "type": "joinUser" | "leaveUser",
+    "roomId": "string",
+    "object": {
+        "username": "string",
+        "userId": "number"
+    }
+}
+
+7. Room Users List
+{
+    "route": "chat" | "rtc",
+    "type": "roomUsers",
+    "roomId": "string",
+    "object": [
+        {
+            "username": "string",
+            "userId": "number"
+        }
+    ]
+}
+
+
+--- Route: "rtc" ---
+
+8. RTC Signaling Message
+{
+    "route": "rtc",
+    "type": "messageRTC",
+    "roomId": "string",
+    "object": {
+        "rtcType": "string",
+        "rtcObj": "any",
+        "username": "string",
+        "userId": "number"
+    }
 }

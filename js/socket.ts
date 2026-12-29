@@ -1,15 +1,17 @@
 
 import * as Common from "./common.ts";
 
-interface User { username : string, userId : number }
+interface User { username : string }
 interface Message { message : string, username : string, userId : number, timestamp : number}
-interface RTCRoomData { pConn : RTCPeerConnection, users : User[] }
-interface ChatRoomData { users : User[], messages : Message[] } 
+interface RTCRoomData { pConn: RTCPeerConnection; users: Map<number, User>; }
+interface ChatRoomData { users: Map<number, User>; messages: Map<number, Message>};
 
 abstract class Socket extends Common.MessageHandler {
 
     protected webSocket : WebSocket;
-    protected sessionId : string | null;
+    protected sessionId : string | null = null;
+    protected userId : number | null = null;
+    protected username : string | null = null;
 
     protected socketRoute : string;
     protected messageRoute : string;
@@ -28,8 +30,6 @@ abstract class Socket extends Common.MessageHandler {
             `${Common.Config.SignalingServer}/${this.socketRoute}`
 
         );
-
-        this.sessionId = null
 
         // runs the message receiver and actor
 
@@ -72,13 +72,13 @@ abstract class Socket extends Common.MessageHandler {
 
         }, "error", Common.Config.DefaultMessageRoute)
 
-        // respond with username and userid
-
         // {
         //     "route": "global",
         //     "type": "authResponse",
         //     "object": {
-        //         "token": "64_char_hex_string"
+        //         "token": "string",
+        //         "userId": "number",
+        //         "username": "string"
         //     }
         // }
 
@@ -86,18 +86,15 @@ abstract class Socket extends Common.MessageHandler {
 
             const infoObj = data.object
 
-            if (infoObj.forType == "register") {
-
-                const token = infoObj.token
-                this.sessionId = token
-
-            }
+            this.sessionId = infoObj.token
+            this.userId = infoObj.userId
+            this.username = infoObj.username
 
         }, "authResponse", Common.Config.DefaultMessageRoute)
 
     }
 
-    public async Send(data: any | null, type : string, route : string): Promise<void> {
+    public async Send(data: any | null, roomId : string | null, type : string, route : string): Promise<void> {
 
         if (this.webSocket.readyState !== WebSocket.OPEN) {
             
@@ -113,6 +110,7 @@ abstract class Socket extends Common.MessageHandler {
         this.webSocket.send(JSON.stringify({
             route,
             type,
+            ...(roomId !== null && { roomId }),
             ...(data !== null && { object: data }),
         }));
 
@@ -127,7 +125,7 @@ abstract class Socket extends Common.MessageHandler {
         //   "type": "ping"
         //}
 
-        this.Send(null, "ping", Common.Config.DefaultMessageRoute)
+        this.Send(null, null, "ping", Common.Config.DefaultMessageRoute)
 
     }
 
@@ -145,7 +143,7 @@ abstract class Socket extends Common.MessageHandler {
             username,
             password
 
-        }, "register", Common.Config.DefaultMessageRoute);
+        } "register", Common.Config.DefaultMessageRoute);
 
     }
 
@@ -184,60 +182,88 @@ export class ChatSocket extends Socket {
         // example structure
 
         // {
-        //   "route": "chat" | "rtc",
-        //   "type": "join" | "leave",
-        //   "object": {
-        //     "roomId": "...",
-        //     "username": "...",
-        //     "userId": 1,
-        //     "joining": true
-        //   }
+        //     "route": "chat" | "rtc",
+        //     "type": "joinUser" | "leaveUser",
+        //     "roomId": "string",
+        //     "object": {
+        //         "username": "string",
+        //         "userId": "number"
+        //     }
         // }
 
         this.OnMessage((data) => {
 
             const infoObj = data.object
 
-            const room = this.chatRooms.get(data.roomId);
-            if (room) return;
+            let room = this.chatRooms.get(data.roomId);
+            if (!room) { 
+                
+                this.chatRooms.set(data.roomId, { users : new Map<number, User>(), messages : new Map<number, Message>()}); 
+                room = this.chatRooms.get(data.roomId)
+            
+            }
 
-            this.chatRooms.set(data.roomId, { users : [], messages : []})
+            // just stupid why typescript
+            if (!room) return;
+
+            const user : User = { username : infoObj.username }
+            room.users.set(infoObj.userId, user)
         
-        }, "join", this.messageRoute)
+        }, "joinUser", this.messageRoute)
 
         this.OnMessage((data) => {
 
             const infoObj = data.object
 
-            const room = this.chatRooms.get(data.roomId);
+            let room = this.chatRooms.get(data.roomId);
             if (!room) return;
 
-            this.chatRooms.delete(data.roomId)
+            if(infoObj.userId !== this.userId) {
+
+                room.users.delete(infoObj.userId)
+
+            } else {
+
+                this.chatRooms.delete(data.roomId)
+
+            }
         
-        }, "leave", this.messageRoute)
+        }, "leaveUser", this.messageRoute)
 
         // example structure
 
         // {
         //     "route": "chat",
         //     "type": "messageChat",
+        //     "roomId": "string",
         //     "object": {
-        //         "roomId": "...",
-        //         "message": "...",
-        //         "username": "...",
-        //         "userId": 1,
-        //         "timestamp": 123456789
+        //         "id": "number",
+        //         "message": "string",
+        //         "username": "string",
+        //         "userId": "number",
+        //         "timestamp": "number"
         //     }
         // }
 
         this.OnMessage((data) => {
 
-            const message : Message = data.object;
+            const infoObj = data.object;
 
-            const room = this.chatRooms.get(data.roomId);
+            let room = this.chatRooms.get(data.roomId);
+            if (!room) { 
+                
+                this.chatRooms.set(data.roomId, { users : new Map<number, User>(), messages : new Map<number, Message>()}); 
+                room = this.chatRooms.get(data.roomId)
+            
+            }
+
+            // just stupid why typescript
             if (!room) return;
+            
+            const { id, ...message } = infoObj;
+            const newMessage : Message = message;
 
-            room.messages.push(message);
+            room.messages.set(id, newMessage);
         
         }, "messageChat", this.messageRoute);
 
@@ -246,26 +272,71 @@ export class ChatSocket extends Socket {
         // {
         //     "route": "chat",
         //     "type": "messagesChat",
+        //     "roomId": "string",
         //     "object": [
         //         {
-        //             "roomId": "...",
-        //             "message": "...",
-        //             "username": "...",
-        //             "userId": 1,
-        //             "timestamp": 123456789
+        //             "id": "number",
+        //             "message": "string",
+        //             "username": "string",
+        //             "userId": "number",
+        //             "timestamp": "number"
         //         }
         //     ]
         // }
 
         this.OnMessage((data) => {
 
-            const messages : Message[] = data.object;
+            const infoObj = data.object;
 
-            const room = this.chatRooms.get(data.roomId);
+            let room = this.chatRooms.get(data.roomId);
+            if (!room) { 
+                
+                this.chatRooms.set(data.roomId, { users : new Map<number, User>(), messages : new Map<number, Message>()}); 
+                room = this.chatRooms.get(data.roomId)
+            
+            }
+
+            // just stupid why typescript
             if (!room) return;
 
-            room.messages.push(...messages)
+            for (const message of infoObj) {
+                
+                const { id, ...message } = infoObj;
+                const newMessage : Message = message;
+
+                room.messages.set(message.id, newMessage);
+            
+            }
+                                
+        }, "messageChats", this.messageRoute);
+
+        // {
+        //     "route": "chat",
+        //     "type": "deleteMessageChat",
+        //     "roomId": "string",
+        //     "object": {
+        //         "id": "number",
+        //         "userId": "number"
+        //     }
+        // }
         
+        this.OnMessage((data) => {
+
+            const infoObj = data.object;
+
+            let room = this.chatRooms.get(data.roomId);
+            if (!room) { 
+                
+                this.chatRooms.set(data.roomId, { users : new Map<number, User>(), messages : new Map<number, Message>()}); 
+                room = this.chatRooms.get(data.roomId)
+            
+            }
+
+            // just stupid why typescript
+            if (!room) return;
+
+            room.messages.delete(infoObj.id)
+                                
         }, "messageChats", this.messageRoute);
 
     }
@@ -314,6 +385,16 @@ export class ChatSocket extends Socket {
         }, "leaveChat", this.messageRoute);
     }
 
+    // {
+    //     "route": "chat",
+    //     "type": "deleteMessageChat",
+    //     "roomId": "string (1-100 chars)",
+    //     "object": {
+    //         "sessionId": "string",
+    //         "id": "number"
+    //     }
+    // }
+
     public SendMessage(roomId: string, message: string): void {
 
         this.Send({
@@ -325,6 +406,8 @@ export class ChatSocket extends Socket {
         }, "messageChat", this.messageRoute);
 
     }
+
+    public DeleteMessage(roomId )
 
 }
 
